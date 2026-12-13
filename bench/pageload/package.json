@@ -1,0 +1,11 @@
+{
+    "private": true,
+    "description": "Page-load timings (TTFB, FCP, LCP, load) for the Laravel benchmark sites, in headless Chrome.",
+    "type": "module",
+    "scripts": {
+        "measure": "node measure.mjs"
+    },
+    "dependencies": {
+        "playwright": "1.64.1"
+    }
+}
