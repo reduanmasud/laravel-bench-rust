@@ -8,12 +8,11 @@ interface Todo {
 
 interface Props {
     runtime: string;
+    search: string;
     todos: Todo[];
 }
 
-export default function Index({ runtime, todos }: Props) {
-    const remaining = todos.filter((todo) => !todo.completed_at).length;
-
+export default function Index({ runtime, search, todos }: Props) {
     return (
         <>
             <Head title="Todos" />
@@ -26,7 +25,9 @@ export default function Index({ runtime, todos }: Props) {
                         </Link>
                         <h1 className="text-2xl font-semibold">Todos</h1>
                     </div>
-                    <p className="text-sm text-zinc-500">{remaining} left</p>
+                    <p className="text-sm text-zinc-500">
+                        {search ? `${todos.length} matching` : `Newest ${todos.length}`}
+                    </p>
                 </header>
 
                 <Form action="/todos" method="post" resetOnSuccess className="flex flex-col gap-1">
@@ -52,8 +53,29 @@ export default function Index({ runtime, todos }: Props) {
                     )}
                 </Form>
 
+                <Form action="/todos" method="get" className="flex gap-2" role="search">
+                    <input
+                        type="search"
+                        name="search"
+                        defaultValue={search}
+                        placeholder="Search todos"
+                        aria-label="Search todos"
+                        className="grow rounded-md border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-zinc-500"
+                    />
+                    <button type="submit" className="rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium">
+                        Search
+                    </button>
+                    {search && (
+                        <Link href="/todos" className="self-center text-sm text-zinc-500 hover:text-zinc-800">
+                            Clear
+                        </Link>
+                    )}
+                </Form>
+
                 {todos.length === 0 ? (
-                    <p className="text-center text-sm text-zinc-500">Nothing to do yet.</p>
+                    <p className="text-center text-sm text-zinc-500">
+                        {search ? `No todos match "${search}".` : 'Nothing to do yet.'}
+                    </p>
                 ) : (
                     <ul className="divide-y divide-zinc-200 rounded-md border border-zinc-200">
                         {todos.map((todo) => (

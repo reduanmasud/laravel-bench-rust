@@ -1,9 +1,22 @@
 use app::http::handlers::todos;
-use app::models::Todo;
+use app::models::{TODO_PAGE_SIZE, TODO_SEED_COUNT, Todo};
 use laravel::testing::prelude::*;
 
 #[laravel::test]
-async fn the_list_shows_todos(app: Application) -> laravel::Result<()> {
+async fn the_todos_table_is_seeded(app: Application) -> laravel::Result<()> {
+    app.assert_database_count("todos", TODO_SEED_COUNT).await;
+    app.assert_database_has(
+        "todos",
+        json!({ "id": 1, "title": "Early cleanup 1", "completed_at": null }),
+    )
+    .await;
+    assert!(Todo::find_or_fail(3).await?.completed_at.is_some());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_list_shows_the_newest_todos(app: Application) -> laravel::Result<()> {
     let todo = Todo::factory().create().await?;
 
     app.get("/todos")
@@ -11,9 +24,39 @@ async fn the_list_shows_todos(app: Application) -> laravel::Result<()> {
         .assert_ok()
         .assert_inertia()
         .component("Todos/Index")
-        .equals("todos.0.title", todo.title.as_str());
+        .equals("search", "")
+        .has_count("todos", TODO_PAGE_SIZE as usize)
+        .equals("todos.0.id", todo.id);
 
     Ok(())
+}
+
+#[laravel::test]
+async fn todos_can_be_searched_by_title(app: Application) -> laravel::Result<()> {
+    app.post("/todos")
+        .form([("title", "Record the video")])
+        .await
+        .assert_redirect_to(route!(todos::index)?);
+
+    app.get("/todos?search=the+video")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("search", "the video")
+        .has_count("todos", 1)
+        .equals("todos.0.title", "Record the video");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_search_shows_the_newest_matching_todos(app: Application) {
+    app.get("/todos?search=invoice")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("todos", TODO_PAGE_SIZE as usize)
+        .equals("todos.0.title", "Hard invoice 9997");
 }
 
 #[laravel::test]
@@ -36,7 +79,7 @@ async fn a_todo_needs_a_title(app: Application) {
         .await
         .assert_invalid(&["title"]);
 
-    app.assert_database_count("todos", 0).await;
+    app.assert_database_count("todos", TODO_SEED_COUNT).await;
 }
 
 #[laravel::test]

@@ -2,7 +2,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::model::create;
 use laravel::prelude::*;
 
-use crate::models::Todo;
+use crate::models::{TODO_PAGE_SIZE, Todo};
 
 #[laravel::input(fills = Todo)]
 #[validate(anyone)]
@@ -11,14 +11,24 @@ pub struct NewTodo {
     pub title: String,
 }
 
-pub async fn index() -> laravel::Result<Page> {
+#[laravel::query]
+pub struct TodoSearch {
+    #[default]
+    search: String,
+}
+
+pub async fn index(Query(params): Query<TodoSearch>) -> laravel::Result<Page> {
+    let search = params.search.trim().to_owned();
     let todos = Todo::query()
-        .order_by(Todo::created_at.desc())
+        .when(!search.is_empty(), |query| {
+            query.filter(Todo::title.like(format!("%{search}%")))
+        })
         .order_by(Todo::id.desc())
+        .limit(TODO_PAGE_SIZE)
         .get()
         .await?;
 
-    Ok(inertia::render("Todos/Index", props! { todos }))
+    Ok(inertia::render("Todos/Index", props! { search, todos }))
 }
 
 pub async fn store(Valid(input): Valid<NewTodo>) -> laravel::Result<Redirect> {
